@@ -120,7 +120,8 @@ describe("RWA Framework - Integration Tests", function () {
     });
 
     it("Should calculate TEV correctly", async function () {
-      const tev = await tevCalculator.calculateTEV(propertyId);
+      await tevCalculator.calculateTEV(propertyId);
+      const tev = await tevCalculator.getTEV(propertyId);
       expect(tev).to.be.gt(0);
     });
 
@@ -165,7 +166,7 @@ describe("RWA Framework - Integration Tests", function () {
       
       const [allowed, reason] = await fthEnforcer.canMint(newPropertyId, amount, owner.address);
       expect(allowed).to.be.false;
-      expect(reason).to.equal("Insufficient truth");
+      expect(reason).to.equal("Insufficient truth score");
     });
 
     it("Should create collateral position correctly", async function () {
