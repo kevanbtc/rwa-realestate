@@ -3,6 +3,7 @@ pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/access/AccessControl.sol";
 import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+import "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 
 /**
  * @title TruthEngine
@@ -11,6 +12,7 @@ import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
  */
 contract TruthEngine is AccessControl {
     using ECDSA for bytes32;
+    using MessageHashUtils for bytes32;
 
     // ============ Roles ============
     bytes32 public constant ORACLE_ROLE = keccak256("ORACLE_ROLE");

@@ -84,45 +84,43 @@ contract RWAToken is ERC20, ERC20Burnable, AccessControl, Pausable {
     // ============ Transfer Override ============
 
     /**
-     * @notice Override transfer to enforce FTH rules
+     * @notice Override _update to enforce FTH rules (OpenZeppelin v5)
      */
-    function _beforeTokenTransfer(
+    function _update(
         address from,
         address to,
         uint256 amount
-    ) internal virtual override whenNotPaused {
-        super._beforeTokenTransfer(from, to, amount);
-        
+    ) internal virtual override(ERC20) whenNotPaused {
         // Skip checks for minting/burning
-        if (from == address(0) || to == address(0)) {
-            return;
+        if (from != address(0) && to != address(0)) {
+            // Check 1: FTH enforcement
+            (bool fthAllowed, string memory fthReason) = fthEnforcer.canTransfer(propertyId, from, to, amount);
+            if (!fthAllowed) {
+                emit TransferBlocked(from, to, fthReason);
+                revert(fthReason);
+            }
+
+            // Check 2: Recipient whitelisted
+            require(isWhitelisted[to], "Recipient not whitelisted");
+
+            // Check 3: Holding period (Reg D)
+            if (firstPurchaseTime[from] > 0) {
+                require(
+                    block.timestamp >= firstPurchaseTime[from] + HOLDING_PERIOD,
+                    "Holding period not complete"
+                );
+            }
+
+            // Check 4: Jurisdiction compatibility
+            // In production, would check sender/receiver jurisdiction rules
+
+            // Record first purchase for recipient
+            if (firstPurchaseTime[to] == 0) {
+                firstPurchaseTime[to] = block.timestamp;
+            }
         }
-
-        // Check 1: FTH enforcement
-        (bool fthAllowed, string memory fthReason) = fthEnforcer.canTransfer(propertyId, from, to, amount);
-        if (!fthAllowed) {
-            emit TransferBlocked(from, to, fthReason);
-            revert(fthReason);
-        }
-
-        // Check 2: Recipient whitelisted
-        require(isWhitelisted[to], "Recipient not whitelisted");
-
-        // Check 3: Holding period (Reg D)
-        if (firstPurchaseTime[from] > 0) {
-            require(
-                block.timestamp >= firstPurchaseTime[from] + HOLDING_PERIOD,
-                "Holding period not complete"
-            );
-        }
-
-        // Check 4: Jurisdiction compatibility
-        // In production, would check sender/receiver jurisdiction rules
-
-        // Record first purchase for recipient
-        if (firstPurchaseTime[to] == 0) {
-            firstPurchaseTime[to] = block.timestamp;
-        }
+        
+        super._update(from, to, amount);
     }
 
     // ============ Compliance Functions ============
