@@ -1,0 +1,39 @@
+{
+  "name": "rwa-framework",
+  "version": "1.0.0",
+  "description": "Real Estate RWA Framework - Truth-Anchored Architecture",
+  "main": "index.js",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia",
+    "deploy:mainnet": "hardhat run scripts/deploy.js --network mainnet",
+    "verify": "hardhat verify",
+    "coverage": "hardhat coverage",
+    "lint": "solhint 'contracts/**/*.sol'",
+    "format": "prettier --write 'contracts/**/*.sol'",
+    "dashboard": "node scripts/dashboard.js"
+  },
+  "keywords": [
+    "rwa",
+    "real-estate",
+    "tokenization",
+    "blockchain",
+    "compliance"
+  ],
+  "author": "",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^4.0.0",
+    "@openzeppelin/contracts": "^5.4.0",
+    "hardhat": "^2.19.0",
+    "prettier": "^3.0.0",
+    "prettier-plugin-solidity": "^1.2.0",
+    "solhint": "^4.0.0"
+  },
+  "dependencies": {
+    "dotenv": "^16.3.0",
+    "ethers": "^6.9.0"
+  }
+}

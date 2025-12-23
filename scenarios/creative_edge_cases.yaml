@@ -1,0 +1,398 @@
+# ============================================
+# CREATIVE SCENARIOS: Edge Cases & Attack Vectors
+# ============================================
+# These scenarios test system resilience
+# Each should result in ENFORCEMENT, not failure
+# ============================================
+
+creative_scenarios:
+
+  # ==========================================
+  # ATTACK VECTOR 1: Flash Loan TEV Manipulation
+  # ==========================================
+  flash_loan_attack:
+    name: "Flash Loan TEV Manipulation Attempt"
+    description: "Attacker attempts to manipulate TEV within a single block"
+    
+    attack_vector:
+      - step: 1
+        action: "Borrow large amount via flash loan"
+      - step: 2
+        action: "Attempt to update appraisal value"
+      - step: 3
+        action: "Mint tokens at inflated TEV"
+      - step: 4
+        action: "Sell tokens"
+      - step: 5
+        action: "Repay flash loan"
+        
+    why_it_fails:
+      - "Appraisal ingestion requires APPRAISER_ROLE"
+      - "Oracle signature must come from trusted oracle"
+      - "TEV has staleness check (can't update same block)"
+      - "Deviation threshold triggers freeze on rapid change"
+      - "Multi-oracle design prevents single source manipulation"
+      
+    enforcement_result: "DENIED - No unauthorized TEV changes possible"
+
+  # ==========================================
+  # ATTACK VECTOR 2: Fake Title Company Oracle
+  # ==========================================
+  fake_oracle_attack:
+    name: "Compromised Oracle Injection"
+    description: "Attacker compromises or impersonates oracle"
+    
+    attack_vector:
+      - step: 1
+        action: "Deploy fake oracle contract"
+      - step: 2
+        action: "Attempt to register as trusted oracle"
+      - step: 3
+        action: "Submit fraudulent deed data"
+        
+    why_it_fails:
+      - "addTrustedOracle requires DEFAULT_ADMIN_ROLE"
+      - "TITLE_COMPANY_ROLE is separate from oracle address"
+      - "Signature verification checks trusted oracle list"
+      - "Role-based access control prevents unauthorized registration"
+      
+    enforcement_result: "DENIED - Unauthorized oracle rejected"
+
+  # ==========================================
+  # ATTACK VECTOR 3: Double-Pledge Collateral
+  # ==========================================
+  double_pledge_attack:
+    name: "Simultaneous Collateral Position Attempt"
+    description: "Attempt to pledge same asset to multiple lenders"
+    
+    attack_vector:
+      - step: 1
+        action: "Create collateral position with Lender A"
+      - step: 2
+        action: "Attempt to create position with Lender B"
+        
+    why_it_fails:
+      - "canPledgeAsCollateral checks existing positions first"
+      - "Active position blocks additional pledges"
+      - "COLLATERAL_LOCK prevents any changes"
+      - "On-chain state is authoritative"
+      
+    enforcement_result: "DENIED - Asset already pledged"
+
+  # ==========================================
+  # ATTACK VECTOR 4: Jurisdiction Arbitrage
+  # ==========================================
+  jurisdiction_arbitrage:
+    name: "Cross-Jurisdiction Compliance Bypass"
+    description: "Attempt to exploit different jurisdiction rules"
+    
+    attack_vector:
+      - step: 1
+        action: "Register property in strict jurisdiction (NY)"
+      - step: 2
+        action: "Attempt to bridge to permissive chain"
+      - step: 3
+        action: "Trade with non-compliant investors"
+      - step: 4
+        action: "Bridge back"
+        
+    why_it_fails:
+      - "Jurisdiction recorded in truth engine"
+      - "Bridge check includes jurisdiction verification"
+      - "Transfer restrictions travel with token"
+      - "Compliance registry enforced on all chains"
+      
+    enforcement_result: "DENIED - Jurisdiction rules enforced everywhere"
+
+  # ==========================================
+  # ATTACK VECTOR 5: Stale Data Exploitation
+  # ==========================================
+  stale_data_attack:
+    name: "Exploit Outdated Valuation"
+    description: "Use expired appraisal to maintain inflated TEV"
+    
+    attack_vector:
+      - step: 1
+        action: "Property value drops significantly"
+      - step: 2
+        action: "Avoid updating appraisal"
+      - step: 3
+        action: "Continue operations at old TEV"
+        
+    why_it_fails:
+      - "TEV has staleness threshold (30 days)"
+      - "Appraisal has explicit expiry date"
+      - "isTEVValid returns false when stale"
+      - "New operations blocked on stale data"
+      - "Oracle monitors and flags expired data"
+      
+    enforcement_result: "FROZEN - Stale data blocks operations"
+
+  # ==========================================
+  # ATTACK VECTOR 6: Front-Running Disputes
+  # ==========================================
+  front_run_dispute:
+    name: "Race to Transfer Before Freeze"
+    description: "Detect dispute filing and front-run with transfer"
+    
+    attack_vector:
+      - step: 1
+        action: "See pending disputeTruth transaction"
+      - step: 2
+        action: "Submit transfer with higher gas"
+      - step: 3
+        action: "Exit position before freeze"
+        
+    why_it_fails:
+      - "Dispute can be triggered by multiple parties"
+      - "Emergency freeze bypasses normal flow"
+      - "Private mempool for critical operations"
+      - "Flashbots/MEV protection available"
+      - "Transfer still requires all FTH checks"
+      
+    enforcement_result: "VARIABLE - Depends on implementation"
+    
+    mitigation:
+      - "Use private mempool for disputes"
+      - "Implement commit-reveal for sensitive operations"
+      - "Consider timelock on large transfers"
+
+  # ==========================================
+  # ATTACK VECTOR 7: Sybil Attack on Investor Count
+  # ==========================================
+  sybil_investor_attack:
+    name: "Bypass Investor Limits via Multiple Wallets"
+    description: "Single entity uses multiple wallets to exceed limits"
+    
+    attack_vector:
+      - step: 1
+        action: "Create multiple wallet addresses"
+      - step: 2
+        action: "Complete KYC for each"
+      - step: 3
+        action: "Invest max amount from each"
+        
+    why_it_fails:
+      - "KYC links wallet to identity hash"
+      - "Same identity hash detected across wallets"
+      - "Compliance registry tracks unique identities"
+      - "Beneficial ownership rules apply"
+      
+    enforcement_result: "DENIED - Duplicate identity detected"
+
+  # ==========================================
+  # ATTACK VECTOR 8: Regulatory Arbitrage
+  # ==========================================
+  reg_arbitrage:
+    name: "Switch Regulations Mid-Offering"
+    description: "Attempt to change from 506(c) to 506(b) to add non-accredited"
+    
+    attack_vector:
+      - step: 1
+        action: "File Form D as 506(c)"
+      - step: 2
+        action: "Realize want non-accredited investors"
+      - step: 3
+        action: "Attempt to add them anyway"
+        
+    why_it_fails:
+      - "Offering terms locked at creation"
+      - "requiresAccreditation flag is immutable"
+      - "canInvest checks accreditation if required"
+      - "SEC Form D amendment required for changes"
+      
+    enforcement_result: "DENIED - Offering terms enforced"
+
+  # ==========================================
+  # CREATIVE SCENARIO 9: Quantum of Ownership
+  # ==========================================
+  fractional_ownership_edge:
+    name: "Sub-Atomic Token Amount"
+    description: "What happens with extremely small fractions?"
+    
+    scenario:
+      - "Token has 18 decimals"
+      - "Investor holds 1 wei (10^-18 tokens)"
+      - "Distribution occurs"
+      - "Their share is < 1 wei"
+      
+    resolution:
+      - "Minimum investment prevents tiny positions"
+      - "Distribution rounds to nearest unit"
+      - "Dust collection mechanism aggregates remainders"
+      - "Smart contract handles precision correctly"
+      
+    implementation: |
+      // Dust threshold
+      uint256 constant DUST_THRESHOLD = 1e15; // 0.001 tokens
+      
+      // Distribution with dust handling
+      function distribute(uint256 amount) {
+          uint256 supply = totalSupply();
+          uint256 dustCollected = 0;
+          
+          for (address holder : holders) {
+              uint256 share = (amount * balanceOf(holder)) / supply;
+              if (share < DUST_THRESHOLD) {
+                  dustCollected += share;
+              } else {
+                  // Send share
+              }
+          }
+          // Dust goes to reserve
+      }
+
+  # ==========================================
+  # CREATIVE SCENARIO 10: Time-Based Edge Cases
+  # ==========================================
+  time_edge_cases:
+    name: "Timezone and Timestamp Edge Cases"
+    description: "Handling time-sensitive operations across jurisdictions"
+    
+    scenarios:
+      - case: "Holding period ends at midnight"
+        issue: "Which timezone?"
+        resolution: "All times in UTC, on-chain timestamp authoritative"
+        
+      - case: "Appraisal dated tomorrow (timezone confusion)"
+        issue: "Future-dated document"
+        resolution: "Reject documents with future timestamps"
+        
+      - case: "Leap second during transfer"
+        issue: "Block timestamp precision"
+        resolution: "Block timestamps have built-in tolerance"
+        
+      - case: "Chain reorganization during holding period end"
+        issue: "Transaction could revert"
+        resolution: "Use sufficiently old timestamp (12 block confirmations)"
+
+  # ==========================================
+  # CREATIVE SCENARIO 11: Oracle Death Spiral
+  # ==========================================
+  oracle_failure_cascade:
+    name: "All Oracles Fail Simultaneously"
+    description: "What if all data sources become unavailable?"
+    
+    scenario:
+      - "County API goes down"
+      - "Appraisal provider offline"
+      - "Title company systems hacked"
+      
+    system_response:
+      - "Last known truth remains valid until staleness"
+      - "New operations blocked (can't verify)"
+      - "Existing positions maintain status"
+      - "Emergency admin can extend staleness if needed"
+      - "Gradual degradation, not sudden failure"
+      
+    recovery:
+      - "Oracle comes back online"
+      - "Verify data hasn't changed"
+      - "Refresh truth timestamps"
+      - "Resume normal operations"
+
+  # ==========================================
+  # CREATIVE SCENARIO 12: Malicious Property Manager
+  # ==========================================
+  malicious_manager:
+    name: "Property Manager Fraud"
+    description: "Manager reports fake rent, steals cash"
+    
+    attack_vector:
+      - "Manager collects rent in cash"
+      - "Reports lower amount to system"
+      - "Pockets difference"
+      - "Financial truth shows lower income"
+      - "TEV drops, investors harmed"
+      
+    detection:
+      - "Bank statement verification"
+      - "Lease vs reported discrepancy"
+      - "Trend analysis (sudden drop)"
+      - "On-site audit requirement"
+      
+    enforcement:
+      - "Manager bond/insurance required"
+      - "Third-party verification of financials"
+      - "Whistle-blower mechanism"
+      - "Smart contract escrow for rents"
+
+  # ==========================================
+  # CREATIVE SCENARIO 13: The Dying Issuer
+  # ==========================================
+  issuer_bankruptcy:
+    name: "Issuer Entity Bankruptcy"
+    description: "What happens when the issuing LLC fails?"
+    
+    scenario:
+      - "Issuer LLC files for bankruptcy"
+      - "Property is asset of bankrupt estate"
+      - "Tokens still exist on chain"
+      
+    resolution:
+      - "Property is in single-purpose LLC"
+      - "LLC's only asset is the property"
+      - "Bankruptcy trustee controls LLC"
+      - "Token holders are economic beneficiaries"
+      - "Operating agreement governs rights"
+      
+    outcome:
+      - "Trustee sells property"
+      - "Proceeds distributed to token holders"
+      - "Tokens burned"
+      - "System handles gracefully"
+
+  # ==========================================
+  # CREATIVE SCENARIO 14: The Ghost Property
+  # ==========================================
+  property_destruction:
+    name: "Property Physically Destroyed"
+    description: "Fire, earthquake, or demolition destroys property"
+    
+    scenario:
+      - "Property burns down"
+      - "Insurance claim filed"
+      - "Land still exists, building doesn't"
+      - "TEV needs recalculation"
+      
+    system_response:
+      - action: "Oracle detects event"
+        source: "Insurance company, news, inspections"
+        
+      - action: "Physical truth updated"
+        effect: "Appraised value to land-only"
+        
+      - action: "TEV recalculated"
+        effect: "Significant drop"
+        
+      - action: "Insurance proceeds received"
+        handling: "Distribute to token holders OR rebuild"
+        
+      - action: "If rebuild"
+        process: "New appraisal, new truth cycle"
+
+  # ==========================================
+  # CREATIVE SCENARIO 15: Regulatory Enforcement Action
+  # ==========================================
+  regulatory_action:
+    name: "SEC Enforcement Against Issuer"
+    description: "Regulator takes action against the offering"
+    
+    scenario:
+      - "SEC determines offering violated securities law"
+      - "Issues cease-and-desist"
+      - "Requires rescission offer"
+      
+    system_capabilities:
+      - "Complete audit trail available"
+      - "All investor records preserved"
+      - "Transaction history immutable"
+      - "Can identify all current holders"
+      - "Can freeze all operations immediately"
+      
+    rescission_process:
+      - "Calculate original investment per holder"
+      - "Offer refund to all investors"
+      - "Those accepting: burn tokens, return funds"
+      - "Those declining: continue holding (if allowed)"
+      - "File appropriate disclosures"

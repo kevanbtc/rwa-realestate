@@ -1,0 +1,582 @@
+# ============================================
+# COMPLIANCE RULES ENGINE
+# ============================================
+# This file defines ALL compliance rules in one place
+# Cookie-cutter: Copy and customize per offering
+# ============================================
+
+# --------------------------------------------
+# SECTION 1: REGULATION DEFINITIONS
+# --------------------------------------------
+
+regulations:
+  
+  # SEC Regulation D - Rule 506(b)
+  REG_D_506B:
+    name: "Regulation D - Rule 506(b)"
+    description: "Private placement without general solicitation"
+    authority: "SEC"
+    requirements:
+      accreditation:
+        required: false
+        max_non_accredited: 35
+        sophistication_required: true  # Non-accredited must be sophisticated
+      investors:
+        max_total: 2000                # Before 12(g) registration
+        verification_level: "self_certification"
+      solicitation:
+        general_allowed: false
+        pre_existing_relationship: true
+      holding_period:
+        duration_days: 365
+        restricted_legend: true
+      filings:
+        form_d: true
+        form_d_deadline_days: 15       # After first sale
+        state_notice: true
+      disclosures:
+        financial_statements: true     # For non-accredited
+        business_description: true
+        risk_factors: true
+
+  # SEC Regulation D - Rule 506(c)
+  REG_D_506C:
+    name: "Regulation D - Rule 506(c)"
+    description: "Private placement with general solicitation"
+    authority: "SEC"
+    requirements:
+      accreditation:
+        required: true
+        max_non_accredited: 0
+        verification_level: "third_party"  # Must verify
+      verification_methods:
+        - income_verification           # Tax returns, W-2
+        - net_worth_verification        # Bank statements, brokerage
+        - professional_certification    # CPA, attorney, broker letter
+        - third_party_service           # Verify Investor, etc.
+      investors:
+        max_total: 2000
+      solicitation:
+        general_allowed: true
+        advertising_allowed: true
+      holding_period:
+        duration_days: 365
+        restricted_legend: true
+      filings:
+        form_d: true
+        form_d_deadline_days: 15
+        state_notice: true
+
+  # SEC Regulation S
+  REG_S:
+    name: "Regulation S"
+    description: "Offshore offerings to non-US persons"
+    authority: "SEC"
+    requirements:
+      investors:
+        us_persons_allowed: false
+        jurisdiction_whitelist:
+          - "GB"  # United Kingdom
+          - "SG"  # Singapore
+          - "CH"  # Switzerland
+          - "DE"  # Germany
+          - "FR"  # France
+          - "JP"  # Japan
+          - "AU"  # Australia
+          - "CA"  # Canada
+          - "HK"  # Hong Kong
+        jurisdiction_blacklist:
+          - "US"  # United States
+          - "KP"  # North Korea
+          - "IR"  # Iran
+          - "CU"  # Cuba
+          - "SY"  # Syria
+      distribution_compliance:
+        period_days: 40                 # Category 1
+        period_days_equity: 365         # Category 3
+      directed_selling:
+        us_directed_efforts: false
+      filings:
+        form_d: false
+        local_filings: true
+
+  # SEC Regulation A - Tier 2
+  REG_A_TIER2:
+    name: "Regulation A - Tier 2"
+    description: "Mini-IPO up to $75M"
+    authority: "SEC"
+    requirements:
+      accreditation:
+        required: false
+        investment_limits:
+          non_accredited_annual_limit_percent: 10  # Of income or net worth
+      offering_limits:
+        max_raise: 75000000
+        max_secondary: 22500000         # Selling shareholders
+      investors:
+        max_total: null                 # No limit
+        us_persons_allowed: true
+      qualification:
+        sec_qualification: true
+        form_1a: true
+        ongoing_reporting: true
+      holding_period:
+        duration_days: 0                # Freely tradeable
+        restricted_legend: false
+      filings:
+        form_1a: true
+        form_1k: true                   # Annual
+        form_1sa: true                  # Semi-annual
+        form_1u: true                   # Current events
+
+# --------------------------------------------
+# SECTION 2: KYC/AML REQUIREMENTS
+# --------------------------------------------
+
+kyc_requirements:
+  
+  individual:
+    required_documents:
+      - government_id                   # Passport, driver's license
+      - proof_of_address                # Utility bill, bank statement
+      - selfie_verification             # Liveness check
+    required_data:
+      - full_legal_name
+      - date_of_birth
+      - nationality
+      - tax_id                          # SSN for US, equivalent elsewhere
+      - residential_address
+      - source_of_funds
+    verification_providers:
+      - "jumio"
+      - "onfido"
+      - "persona"
+      - "plaid"
+    refresh_period_days: 365
+
+  entity:
+    required_documents:
+      - certificate_of_formation
+      - operating_agreement
+      - certificate_of_good_standing
+      - beneficial_ownership_declaration
+    required_data:
+      - legal_entity_name
+      - formation_jurisdiction
+      - tax_id                          # EIN
+      - registered_address
+      - beneficial_owners               # 25%+ ownership
+      - authorized_signers
+    ubo_requirements:
+      threshold_percent: 25
+      individual_kyc_required: true
+    refresh_period_days: 365
+
+aml_requirements:
+  
+  screening:
+    ofac_sdn: true                      # Specially Designated Nationals
+    ofac_consolidated: true
+    bis_entity_list: true               # Bureau of Industry and Security
+    un_sanctions: true
+    eu_sanctions: true
+    pep_screening: true                 # Politically Exposed Persons
+    adverse_media: true
+    
+  transaction_monitoring:
+    enabled: true
+    rules:
+      - name: "large_transaction"
+        threshold_usd: 10000
+        action: "flag_review"
+      - name: "rapid_succession"
+        count: 3
+        period_hours: 24
+        action: "flag_review"
+      - name: "round_amounts"
+        pattern: "exact_round_thousands"
+        action: "flag_review"
+      - name: "high_risk_jurisdiction"
+        action: "enhanced_due_diligence"
+        
+  reporting:
+    suspicious_activity:
+      threshold_usd: 5000
+      filing: "SAR"                     # Suspicious Activity Report
+    currency_transaction:
+      threshold_usd: 10000
+      filing: "CTR"                     # Currency Transaction Report
+
+# --------------------------------------------
+# SECTION 3: ACCREDITATION STANDARDS
+# --------------------------------------------
+
+accreditation:
+  
+  us_accredited_investor:
+    # SEC Rule 501(a) definitions
+    
+    individual:
+      - test: "income"
+        description: "Individual income > $200K in each of last 2 years"
+        threshold: 200000
+        period_years: 2
+        projection_required: true       # Reasonable expectation this year
+        
+      - test: "joint_income"
+        description: "Joint income with spouse > $300K in each of last 2 years"
+        threshold: 300000
+        period_years: 2
+        projection_required: true
+        
+      - test: "net_worth"
+        description: "Net worth > $1M excluding primary residence"
+        threshold: 1000000
+        exclusions:
+          - primary_residence
+        inclusions:
+          - investment_accounts
+          - retirement_accounts
+          - real_estate_other
+          - business_interests
+          
+      - test: "professional"
+        description: "Holds Series 7, 65, or 82 license in good standing"
+        licenses:
+          - "Series 7"
+          - "Series 65"
+          - "Series 82"
+          
+    entity:
+      - test: "assets"
+        description: "Entity with > $5M in assets"
+        threshold: 5000000
+        entity_types:
+          - corporation
+          - partnership
+          - llc
+          - trust
+        not_formed_for_investment: true
+        
+      - test: "all_equity_owners"
+        description: "Entity where all equity owners are accredited"
+        verification: "individual_verification"
+
+  verification_methods:
+    income:
+      acceptable_documents:
+        - tax_returns                   # Last 2 years
+        - w2_forms
+        - k1_forms
+        - cpa_letter
+      third_party_providers:
+        - "verifyinvestor.com"
+        - "parallelmarkets.com"
+        
+    net_worth:
+      acceptable_documents:
+        - bank_statements
+        - brokerage_statements
+        - real_estate_appraisals
+        - cpa_letter
+        - attorney_letter
+        
+    professional:
+      verification_source: "FINRA BrokerCheck"
+      
+  validity_period_days: 90              # Re-verify quarterly
+
+# --------------------------------------------
+# SECTION 4: TRANSFER RESTRICTIONS
+# --------------------------------------------
+
+transfer_restrictions:
+  
+  reg_d:
+    holding_period_days: 365
+    restricted_legend: |
+      THE SECURITIES REPRESENTED BY THIS CERTIFICATE HAVE NOT BEEN 
+      REGISTERED UNDER THE SECURITIES ACT OF 1933, AS AMENDED, OR 
+      APPLICABLE STATE SECURITIES LAWS. THESE SECURITIES MAY NOT BE 
+      OFFERED FOR SALE, SOLD, TRANSFERRED, PLEDGED OR HYPOTHECATED 
+      WITHOUT (I) AN EFFECTIVE REGISTRATION STATEMENT UNDER SUCH ACT 
+      AND APPLICABLE STATE LAWS, OR (II) AN OPINION OF COUNSEL 
+      REASONABLY SATISFACTORY TO THE COMPANY THAT SUCH REGISTRATION 
+      IS NOT REQUIRED.
+    exemptions:
+      - rule_144                        # After holding period
+      - rule_144a                       # To QIBs
+      - regulation_s                    # Offshore
+      - section_4a15                    # Private resales
+      
+  transfer_requirements:
+    recipient_kyc: true
+    recipient_accreditation: true       # If 506(c)
+    issuer_approval: true               # Right of first refusal
+    opinion_letter: optional
+    
+  automated_enforcement:
+    whitelist_check: true
+    holding_period_check: true
+    jurisdiction_check: true
+    sanctions_check: true
+
+# --------------------------------------------
+# SECTION 5: INVESTOR LIMITS
+# --------------------------------------------
+
+investor_limits:
+  
+  by_regulation:
+    REG_D_506B:
+      max_investors: 2000
+      max_non_accredited: 35
+      
+    REG_D_506C:
+      max_investors: 2000
+      max_non_accredited: 0
+      
+    REG_S:
+      max_investors: null               # No limit
+      us_investors: 0
+      
+    REG_A_TIER2:
+      max_investors: null
+      investment_limit_non_accredited:
+        type: "percentage"
+        value: 10                       # 10% of income or net worth
+        
+  concentration_limits:
+    single_investor_max_percent: 25
+    related_party_max_percent: 49
+    
+  12g_threshold:
+    description: "SEC registration trigger"
+    total_assets: 10000000
+    holders_of_record: 2000
+    holders_non_accredited: 500
+
+# --------------------------------------------
+# SECTION 6: REPORTING REQUIREMENTS
+# --------------------------------------------
+
+reporting:
+  
+  sec_filings:
+    form_d:
+      required_for: ["REG_D_506B", "REG_D_506C"]
+      deadline: "15 days after first sale"
+      amendments: "material changes"
+      electronic_filing: "EDGAR"
+      
+    form_1a:
+      required_for: ["REG_A_TIER2"]
+      deadline: "before offering"
+      qualification_required: true
+      
+    ongoing_reg_a:
+      form_1k: "annual"
+      form_1sa: "semi-annual"
+      form_1u: "current events within 4 business days"
+      
+  state_filings:
+    blue_sky:
+      required: true
+      timing: "before or shortly after sale"
+      states_with_notice:
+        - all_states_except_preempted
+        
+  tax_reporting:
+    form_1099:
+      threshold: 600
+      deadline: "January 31"
+      
+    form_k1:
+      required_for: "partnerships, LLCs"
+      deadline: "March 15 (partnerships)"
+      
+    firpta:
+      withholding_rate: 15             # Percent for foreign sellers
+      applies_to: "US real property interests"
+
+# --------------------------------------------
+# SECTION 7: OFFERING DOCUMENT REQUIREMENTS
+# --------------------------------------------
+
+offering_documents:
+  
+  private_placement_memorandum:
+    required_sections:
+      - cover_page
+      - table_of_contents
+      - summary_of_offering
+      - risk_factors
+      - use_of_proceeds
+      - business_description
+      - management
+      - compensation
+      - related_party_transactions
+      - financial_information
+      - description_of_securities
+      - plan_of_distribution
+      - legal_matters
+      - tax_considerations
+      - erisa_considerations
+      - subscription_procedures
+      - exhibits
+      
+    financial_statements:
+      for_accredited_only: "may be limited"
+      for_non_accredited:
+        - audited_balance_sheet
+        - audited_income_statement
+        - audited_cash_flow
+        lookback_years: 2
+        
+  subscription_agreement:
+    required_representations:
+      - accredited_investor_status
+      - investment_intent
+      - receipt_of_ppm
+      - risk_acknowledgment
+      - restricted_securities
+      - no_public_market
+      - independent_investigation
+      - sophistication
+      - jurisdictional_compliance
+      
+  operating_agreement:
+    required_for: "LLC wrapper"
+    key_provisions:
+      - capital_contributions
+      - profit_loss_allocation
+      - distributions
+      - voting_rights
+      - transfer_restrictions
+      - management_authority
+      - buy_sell_provisions
+      - dissolution
+
+# --------------------------------------------
+# SECTION 8: ENFORCEMENT MATRIX
+# --------------------------------------------
+
+enforcement_matrix:
+  
+  # Maps violations to automatic actions
+  
+  violations:
+    
+    sanctioned_address:
+      severity: "critical"
+      actions:
+        - freeze_tokens
+        - block_transfers
+        - notify_compliance
+        - file_sar
+        
+    expired_kyc:
+      severity: "high"
+      actions:
+        - block_new_purchases
+        - allow_sales
+        - notify_investor
+        - grace_period_days: 30
+        
+    expired_accreditation:
+      severity: "high"
+      actions:
+        - block_new_purchases
+        - allow_sales
+        - notify_investor
+        - grace_period_days: 30
+        
+    holding_period_violation:
+      severity: "high"
+      actions:
+        - block_transfer
+        - notify_investor
+        
+    jurisdiction_violation:
+      severity: "high"
+      actions:
+        - block_transfer
+        - notify_compliance
+        
+    investor_limit_breach:
+      severity: "medium"
+      actions:
+        - block_new_investors
+        - notify_issuer
+        
+    stale_truth_data:
+      severity: "medium"
+      actions:
+        - reduce_ltv
+        - block_new_loans
+        - notify_issuer
+        
+    title_dispute:
+      severity: "critical"
+      actions:
+        - freeze_all_operations
+        - notify_all_parties
+        - escalate_legal
+
+# --------------------------------------------
+# SECTION 9: COOKIE-CUTTER OFFERING TEMPLATES
+# --------------------------------------------
+
+offering_templates:
+  
+  # Template 1: Single Family Rental
+  single_family_rental:
+    name: "Single Family Rental Tokenization"
+    regulation: "REG_D_506C"
+    property_type: "residential"
+    structure: "single_purpose_llc"
+    minimum_investment: 25000
+    target_raise: 500000
+    investor_count: 20
+    projected_yield: 8
+    holding_period_years: 5
+    distributions: "quarterly"
+    
+  # Template 2: Commercial Office
+  commercial_office:
+    name: "Commercial Office Building"
+    regulation: "REG_D_506B"
+    property_type: "commercial"
+    structure: "delaware_statutory_trust"
+    minimum_investment: 100000
+    target_raise: 5000000
+    investor_count: 50
+    projected_yield: 6
+    holding_period_years: 7
+    distributions: "monthly"
+    
+  # Template 3: Multifamily
+  multifamily:
+    name: "Multifamily Apartment Complex"
+    regulation: "REG_A_TIER2"
+    property_type: "multifamily"
+    structure: "series_llc"
+    minimum_investment: 5000
+    target_raise: 50000000
+    investor_count: 500
+    projected_yield: 7
+    holding_period_years: 5
+    distributions: "quarterly"
+    
+  # Template 4: International
+  international_offering:
+    name: "International Real Estate Fund"
+    regulation: "REG_S"
+    property_type: "mixed"
+    structure: "offshore_fund"
+    minimum_investment: 100000
+    target_raise: 25000000
+    investor_count: 100
+    projected_yield: 10
+    holding_period_years: 7
+    distributions: "semi_annual"

@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+target/
+
+# Build outputs
+artifacts/
+cache/
+typechain-types/
+coverage/
+coverage.json
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Test
+.nyc_output/
+
+# Rust
+Cargo.lock
+*.rs.bk
+
+# Hardhat
+deployments/*.json
+!deployments/README.md

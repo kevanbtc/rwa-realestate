@@ -1,0 +1,451 @@
+# ============================================
+# COMMON SCENARIOS & USE CASES
+# ============================================
+# Real-world situations your system handles
+# ============================================
+
+scenarios:
+
+  # ==========================================
+  # SCENARIO 1: Happy Path - New Property Tokenization
+  # ==========================================
+  new_property_tokenization:
+    name: "Standard Property Tokenization"
+    description: "Complete flow from property acquisition to token issuance"
+    
+    steps:
+      - step: 1
+        name: "Property Identification"
+        actions:
+          - acquire_property_details
+          - verify_ownership
+          - obtain_appraisal
+        outputs:
+          - property_id
+          - preliminary_valuation
+          
+      - step: 2
+        name: "Legal Wrapper Creation"
+        actions:
+          - create_single_purpose_llc
+          - transfer_deed_to_llc
+          - record_deed_with_county
+        outputs:
+          - llc_formation_docs
+          - recorded_deed
+          - ein_number
+          
+      - step: 3
+        name: "Truth Ingestion"
+        actions:
+          - ingest_deed_record
+          - ingest_title_search
+          - ingest_appraisal
+          - ingest_rent_roll
+          - verify_no_liens
+        outputs:
+          - truth_score >= 800
+          - all_truths_valid
+          
+      - step: 4
+        name: "TEV Calculation"
+        actions:
+          - calculate_appraised_value
+          - calculate_income_value
+          - apply_ltv_cap
+          - check_encumbrances
+        outputs:
+          - final_tev
+          - tev_breakdown
+          
+      - step: 5
+        name: "Offering Creation"
+        actions:
+          - prepare_ppm
+          - file_form_d
+          - set_up_compliance_registry
+          - configure_transfer_restrictions
+        outputs:
+          - offering_id
+          - compliance_configured
+          
+      - step: 6
+        name: "Investor Onboarding"
+        actions:
+          - perform_kyc
+          - verify_accreditation
+          - whitelist_investor
+          - collect_subscription
+        outputs:
+          - investor_whitelisted
+          - funds_received
+          
+      - step: 7
+        name: "Token Minting"
+        actions:
+          - verify_fth_allows_mint
+          - mint_tokens
+          - record_investor_allocation
+          - start_holding_period
+        outputs:
+          - tokens_minted
+          - investor_balance_updated
+
+  # ==========================================
+  # SCENARIO 2: Lien Added After Tokenization
+  # ==========================================
+  lien_detected_post_mint:
+    name: "Post-Mint Lien Detection"
+    description: "Handling when a new lien is recorded after tokens exist"
+    
+    trigger: "County recorder oracle detects new lien"
+    
+    automatic_actions:
+      - action: "Record lien in oracle"
+        contract: "CountyRecorderOracle"
+        function: "recordLien"
+        
+      - action: "Update truth engine"
+        contract: "TruthEngine"
+        function: "ingestLegalTruth"
+        effect: "Adds lien holder to array"
+        
+      - action: "Recalculate TEV"
+        contract: "TEVCalculator"
+        function: "calculateTEV"
+        effect: "TEV reduced by encumbrance adjustment"
+        
+      - action: "Update collateral positions"
+        contract: "FTHEnforcer"
+        function: "updateCollateralLTV"
+        effect: "LTV increases, may trigger liquidation"
+        
+    notifications:
+      - recipient: "issuer"
+        message: "New lien detected on property"
+      - recipient: "lender"
+        message: "Collateral value impaired"
+      - recipient: "investors"
+        message: "Property encumbrance updated"
+        
+    possible_outcomes:
+      - outcome: "LTV within limits"
+        result: "Continue normal operations"
+      - outcome: "LTV exceeds limit"
+        result: "Require additional collateral or partial repayment"
+      - outcome: "LTV exceeds liquidation threshold"
+        result: "Trigger liquidation process"
+
+  # ==========================================
+  # SCENARIO 3: Title Dispute
+  # ==========================================
+  title_dispute:
+    name: "Title Dispute Handling"
+    description: "When ownership is challenged or disputed"
+    
+    triggers:
+      - "Adverse claim filed"
+      - "Boundary dispute"
+      - "Missing heir claim"
+      - "Forged deed discovered"
+      
+    immediate_actions:
+      - action: "Freeze property"
+        contract: "TruthEngine"
+        function: "disputeTruth"
+        effect: "Status = DISPUTED"
+        
+      - action: "Lock all tokens"
+        contract: "FTHEnforcer"
+        function: "lockAsset"
+        params:
+          lockType: "DISPUTE_FREEZE"
+        effect: "No transfers, no minting, no collateral changes"
+        
+      - action: "Notify title insurance"
+        external: true
+        effect: "Activate title policy"
+        
+    resolution_paths:
+      - path: "Dispute resolved in favor"
+        actions:
+          - restore_truth
+          - unlock_assets
+          - resume_operations
+          
+      - path: "Dispute resolved against"
+        actions:
+          - activate_title_insurance
+          - compensate_token_holders
+          - burn_tokens
+          - dissolve_llc
+
+  # ==========================================
+  # SCENARIO 4: Appraisal Expiration
+  # ==========================================
+  appraisal_expiration:
+    name: "Stale Appraisal Handling"
+    description: "When appraisal validity period expires"
+    
+    trigger: "block.timestamp > appraisalExpiry"
+    
+    grace_period: "30 days"
+    
+    warnings:
+      - days_before: 60
+        action: "Notify issuer to schedule new appraisal"
+      - days_before: 30
+        action: "Warning - appraisal expires soon"
+      - days_before: 7
+        action: "Critical - appraisal almost expired"
+        
+    on_expiration:
+      - action: "Mark physical truth stale"
+        effect: "truth_score reduced"
+        
+      - action: "Block new minting"
+        contract: "FTHEnforcer"
+        function: "canMint"
+        returns: "false"
+        
+      - action: "Block new collateral positions"
+        contract: "FTHEnforcer"
+        function: "canPledgeAsCollateral"
+        returns: "false"
+        
+      - action: "Reduce existing LTV caps"
+        effect: "Conservative valuation applied"
+        
+    existing_operations:
+      transfers: "allowed"  # Existing positions can still trade
+      redemptions: "allowed"
+      distributions: "allowed"
+
+  # ==========================================
+  # SCENARIO 5: Investor KYC Expiration
+  # ==========================================
+  kyc_expiration:
+    name: "KYC Renewal Required"
+    description: "Investor KYC verification expires"
+    
+    trigger: "block.timestamp > kycExpiresAt"
+    
+    warnings:
+      - days_before: 30
+        action: "Email investor to renew KYC"
+      - days_before: 7
+        action: "SMS reminder"
+      - on_expiration:
+        action: "Account restricted"
+        
+    restrictions:
+      purchases: "blocked"
+      sales: "allowed"  # Can always exit
+      transfers_in: "blocked"
+      transfers_out: "allowed"
+      distributions: "held in escrow"
+      
+    reactivation:
+      - complete_new_kyc
+      - verify_sanctions
+      - release_escrowed_distributions
+
+  # ==========================================
+  # SCENARIO 6: Cross-Chain Bridge Request
+  # ==========================================
+  cross_chain_bridge:
+    name: "Bridge to Another Chain"
+    description: "Token holder requests bridge to different blockchain"
+    
+    pre_checks:
+      - check: "Asset not locked"
+        contract: "FTHEnforcer"
+        function: "canBridge"
+        
+      - check: "Not pledged as collateral"
+        contract: "FTHEnforcer"
+        result: "collateralPositions[propertyId].isActive == false"
+        
+      - check: "Truth valid"
+        contract: "TruthEngine"
+        function: "hasSufficientTruth"
+        
+      - check: "Holding period complete"
+        contract: "RWAToken"
+        function: "holdingPeriodRemaining"
+        result: "== 0"
+        
+      - check: "Destination chain supported"
+        whitelist:
+          - "ethereum"
+          - "polygon"
+          - "avalanche"
+          - "base"
+        blacklist:
+          - "unsanctioned_chains"
+          
+    if_all_pass:
+      - lock_tokens_on_source
+      - generate_bridge_proof
+      - mint_on_destination
+      - record_cross_chain_position
+      
+    if_any_fail:
+      - emit_bridge_denied_event
+      - log_denial_reason
+      - notify_user
+
+  # ==========================================
+  # SCENARIO 7: Regulatory Inquiry
+  # ==========================================
+  regulatory_inquiry:
+    name: "Response to Regulatory Request"
+    description: "SEC, FinCEN, or other regulator requests information"
+    
+    data_available:
+      investor_records:
+        - identity_hashes  # Can be linked to PII off-chain
+        - kyc_verification_dates
+        - accreditation_proofs
+        - jurisdiction
+        - transaction_history
+        
+      property_records:
+        - deed_hashes
+        - valuation_history
+        - ownership_chain
+        - lien_records
+        
+      transaction_records:
+        - all_transfers
+        - all_mints_burns
+        - all_compliance_checks
+        - all_denial_reasons
+        
+    audit_trail:
+      - all_truth_ingestions_timestamped
+      - all_tev_calculations_logged
+      - all_fth_decisions_recorded
+      - all_events_indexed
+      
+    response_time:
+      standard: "30 days"
+      expedited: "5 business days"
+      emergency: "24 hours"
+
+  # ==========================================
+  # SCENARIO 8: Property Sale / Exit
+  # ==========================================
+  property_exit:
+    name: "Property Sale and Token Redemption"
+    description: "Underlying property sold, tokens redeemed"
+    
+    trigger: "Issuer initiates property sale"
+    
+    pre_sale_actions:
+      - announce_sale_intent
+      - obtain_fairness_opinion
+      - provide_redemption_terms
+      - hold_token_holder_vote  # If required by operating agreement
+      
+    sale_process:
+      - action: "Pause token operations"
+        contract: "RWAToken"
+        function: "pause"
+        
+      - action: "Execute property sale"
+        external: true
+        effect: "Proceeds received by LLC"
+        
+      - action: "Calculate redemption amounts"
+        formula: "(net_proceeds * token_balance) / total_supply"
+        
+      - action: "Distribute to token holders"
+        method: "pro_rata"
+        
+      - action: "Burn all tokens"
+        contract: "RWAToken"
+        function: "burn"
+        
+      - action: "Dissolve LLC"
+        external: true
+        
+      - action: "Archive property truth"
+        effect: "Historical record maintained"
+
+  # ==========================================
+  # SCENARIO 9: Rent Distribution
+  # ==========================================
+  rent_distribution:
+    name: "Monthly/Quarterly Rent Distribution"
+    description: "Distribute rental income to token holders"
+    
+    timing: "Monthly or quarterly per offering terms"
+    
+    calculation:
+      gross_rent: "From property management"
+      minus_expenses:
+        - property_management_fee
+        - maintenance_reserves
+        - property_taxes
+        - insurance
+        - mortgage_payment  # If applicable
+      equals: "net_distributable"
+      
+    distribution_process:
+      - verify_all_recipients_kyc_valid
+      - calculate_pro_rata_shares
+      - withhold_taxes_if_required  # FIRPTA for foreign investors
+      - distribute_stablecoin_or_fiat
+      - record_distribution_on_chain
+      - issue_tax_documents
+      
+    handling_restricted_recipients:
+      expired_kyc: "Hold in escrow"
+      sanctioned: "Freeze and report"
+      disputed: "Hold pending resolution"
+
+  # ==========================================
+  # SCENARIO 10: Emergency Freeze
+  # ==========================================
+  emergency_freeze:
+    name: "System-Wide Emergency Response"
+    description: "Critical event requiring immediate halt"
+    
+    triggers:
+      - major_security_breach
+      - court_order
+      - regulatory_order
+      - oracle_compromise
+      - smart_contract_exploit
+      
+    immediate_actions:
+      - action: "Pause all contracts"
+        contracts:
+          - RWAToken
+          - TruthEngine
+          - TEVCalculator
+          - FTHEnforcer
+          
+      - action: "Disable all oracles"
+        effect: "No new truth updates"
+        
+      - action: "Notify all stakeholders"
+        recipients:
+          - issuer
+          - investors
+          - lenders
+          - regulators
+          - legal_counsel
+          
+    investigation:
+      - preserve_state
+      - analyze_logs
+      - determine_scope
+      - develop_remediation_plan
+      
+    recovery:
+      - deploy_fixes_if_needed
+      - audit_contract_state
+      - gradual_unpause
+      - enhanced_monitoring
